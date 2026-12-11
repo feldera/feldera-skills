@@ -3066,8 +3066,6 @@ def section_disk(root):
 
     snap, prof = newest_profile(root)
     if prof:
-        # Weight by reads: an unweighted mean of per-operator rates lets an
-        # operator with 1 read count the same as one with millions.
         print("  -- cache hit rates, weighted by reads (low rate + high read latency"
               " = disk-bound) --")
         for mid in ("background_cache_hit_rate_percent", "foreground_cache_hit_rate_percent",
