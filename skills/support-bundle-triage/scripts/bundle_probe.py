@@ -1458,6 +1458,22 @@ def leaf_readings(prof, metric_id):
                         yield i, node, v
 
 
+def percent_sums(prof, metric_id):
+    """-> (sum of numerators, sum of denominators) of one percent metric on leaf nodes."""
+    leaves = simple_nodes(prof)
+    num = den = 0
+    for w in prof.get("worker_profiles", []):
+        for node, ms in (w.get("metadata") or {}).items():
+            if leaves and node not in leaves:
+                continue  # skip root / cluster aggregates
+            for m in ms:
+                v = m.get("value") or {}
+                if m.get("metric_id") == metric_id and v.get("type") == "percent":
+                    num += (v.get("value") or {}).get("numerator", 0)
+                    den += (v.get("value") or {}).get("denominator", 0)
+    return num, den
+
+
 def node_metric(prof, metric_id):
     """-> {node: [values of the workers that report it]} for one metric."""
     out = collections.defaultdict(list)
@@ -3050,13 +3066,14 @@ def section_disk(root):
 
     snap, prof = newest_profile(root)
     if prof:
-        print("  -- cache hit rates (low rate + high read latency = disk-bound) --")
+        print("  -- cache hit rates, weighted by reads (low rate + high read latency"
+              " = disk-bound) --")
         for mid in ("background_cache_hit_rate_percent", "foreground_cache_hit_rate_percent",
                     "bloom_filter_hit_rate_percent", "range_filter_hit_rate_percent",
                     "roaring_filter_hit_rate_percent", "merge_reduction_percent"):
-            vals = [v for vs in node_metric(prof, mid).values() for v in vs]
-            if vals:
-                print(f"  {mid:<46} mean={sum(vals)/len(vals):>7.2f}%  min={min(vals):>7.2f}%")
+            num, den = percent_sums(prof, mid)
+            if den:
+                print(f"  {mid:<46} weighted={100.0*num/den:>7.2f}%  ({num} / {den})")
 
 
 SECTIONS = {
